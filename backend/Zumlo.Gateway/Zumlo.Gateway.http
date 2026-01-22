@@ -1,0 +1,6 @@
+@Zumlo.Gateway_HostAddress = http://localhost:5043
+
+GET {{Zumlo.Gateway_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
