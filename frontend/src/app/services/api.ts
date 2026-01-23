@@ -1,0 +1,23 @@
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+export interface SessionSummary {
+  sessionId: string;
+  fullTranscript: string;
+  themes: string[];
+  microActions: string[];
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class ApiService {
+  private apiUrl = 'http://localhost:5043';
+
+  constructor(private http: HttpClient) { }
+
+  getSummary(sessionId: string): Observable<SessionSummary> {
+    return this.http.get<SessionSummary>(`${this.apiUrl}/sessions/${sessionId}/summary`);
+  }
+}

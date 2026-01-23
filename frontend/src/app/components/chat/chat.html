@@ -1,0 +1,53 @@
+<div class="chat-container">
+  <header>
+    <h1>Zumlo Assistant</h1>
+    <span class="status-badge" [class.active]="status !== 'Idle'">{{ status }}</span>
+  </header>
+
+  <div class="messages-list">
+    @for (msg of messages; track msg) {
+      <div
+        class="message-bubble"
+        [class.user]="msg.role === 'user'"
+        [class.assistant]="msg.role === 'assistant'">
+        {{ msg.text }}
+      </div>
+    }
+  </div>
+  @if(summary){
+    <div class="summary-card">
+      <h2>Session Insights</h2>
+      
+      <div class="section">
+        <h3>Themes</h3>
+        <div class="tags">
+           @for (theme of summary.themes; track theme) {
+            <span class="tag">{{ theme }}</span>
+           }
+        </div>
+      </div>
+  
+      <div class="section">
+        <h3>Recommended Actions</h3>
+        <ul>
+          @for (action of summary.microActions; track action) {
+            <li>{{ action }}</li>
+          }
+        </ul>
+      </div>
+    </div>
+  }
+
+  <div class="controls">
+    <button class="mic-button"
+      [class.recording]="isRecording"
+      (click)="toggleRecording()">
+      @if (!isRecording) {
+        <span>🎙️ Start</span>
+      }
+      @if (isRecording) {
+        <span>⏹️ Stop</span>
+      }
+    </button>
+  </div>
+</div>
