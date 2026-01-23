@@ -1,0 +1,165 @@
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+using Zumlo.Gateway.Models;
+using Zumlo.Gateway.Services;
+
+namespace Zumlo.Gateway.Controllers
+{
+    [ApiController]
+    public class StreamController : ControllerBase
+    {
+        private readonly ILogger<StreamController> _logger;
+        private readonly SessionService _sessionService;
+
+        public StreamController(ILogger<StreamController> logger, SessionService sessionService)
+        {
+            _logger = logger;
+            _sessionService = sessionService;
+        }
+
+        [Route("/ws")]
+        public async Task Get()
+        {
+            if (HttpContext.WebSockets.IsWebSocketRequest)
+            {
+                using WebSocket webSocket = await HttpContext.WebSockets.AcceptWebSocketAsync();
+                _logger.LogInformation("WebSocket connection established");
+
+                await HandleSession(webSocket);
+            }
+            else
+            {
+                HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            }
+        }
+
+        private async Task HandleSession(WebSocket webSocket)
+        {
+            Byte[] buffer = new byte[1024 * 4];
+            string sessionId = Guid.NewGuid().ToString();
+            _sessionService.CreateSession(sessionId);
+            _logger.LogInformation($"New session started: {sessionId}");
+            while (webSocket.State == WebSocketState.Open)
+            {
+                using MemoryStream ms = new MemoryStream();
+                WebSocketReceiveResult result;
+                do
+                {
+                    result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                    ms.Write(buffer, 0, result.Count);
+                }
+                while (!result.EndOfMessage);
+
+                if (result.MessageType == WebSocketMessageType.Text)
+                {
+                    ms.Seek(0, SeekOrigin.Begin);
+                    using StreamReader reader = new StreamReader(ms, Encoding.UTF8);
+                    string jsonString = await reader.ReadToEndAsync();
+                    try
+                    {
+                        WebSocketMessage? message = JsonSerializer.Deserialize<WebSocketMessage>(jsonString);
+                        if (message == null) continue;
+                        switch (message.Type)
+                        {
+                            case MessageTypes.SessionStart:
+                                _logger.LogInformation($"[{sessionId}] Session Start received");
+                                break;
+
+                            case MessageTypes.AudioChunk:
+                                try
+                                {
+                                    if (message.Payload is JsonElement element)
+                                    {
+                                        string? dataStr = null;
+                                        if (element.TryGetProperty("data", out var dataProp) ||
+                                            element.TryGetProperty("Data", out dataProp))
+                                        {
+                                            dataStr = dataProp.GetString();
+                                        }
+                                        if (!string.IsNullOrEmpty(dataStr))
+                                        {
+                                            byte[] audioBytes = Convert.FromBase64String(dataStr);
+                                            bool success = _sessionService.AppendAudio(sessionId, audioBytes);
+
+                                            if (success)
+                                            {
+                                                _logger.LogInformation($"[{sessionId}] Processed Chunk ({audioBytes.Length} bytes)");
+                                            }
+                                            else
+                                            {
+                                                _logger.LogWarning($"[{sessionId}] Audio buffer full!");
+                                            }
+                                        }
+                                        else
+                                        {
+                                            _logger.LogWarning($"[{sessionId}] Received empty audio payload.");
+                                        }
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    _logger.LogError($"[{sessionId}] Audio Processing Error: {ex.Message}");
+                                }
+                                break;
+
+                            case MessageTypes.AudioEnd:
+                                _logger.LogInformation($"[{sessionId}] Audio Stream Ended. Processing...");
+                                SessionState? session = _sessionService.GetSession(sessionId);
+                                int totalBytes = session?.AudioBuffer.Count ?? 0;
+                                _logger.LogInformation($"[{sessionId}] Total audio received: {totalBytes} bytes");
+                                await SimulateAssistantResponse(webSocket, sessionId);
+                                break;
+
+                            default:
+                                _logger.LogWarning($"Unknown message type: {message.Type}");
+                                break;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError($"Error parsing message: {ex.Message}");
+                    }
+                }
+                else if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    _logger.LogInformation("WebSocket connection closed by client");
+                    await webSocket.CloseAsync(result.CloseStatus!.Value, result.CloseStatusDescription, CancellationToken.None);
+                }
+            }
+        }
+
+        private async Task SimulateAssistantResponse(WebSocket webSocket, string sessionId)
+        {
+            string fullResponse = "I received your audio and have processed it successfully.";
+            _sessionService.AppendTranscript(sessionId, "Assistant: " + fullResponse + "\n");
+            string[] words = fullResponse.Split(' ');
+
+            foreach (string word in words)
+            {
+                AssistantDeltaPayload responsePayload = new AssistantDeltaPayload { Text = word + " " };
+                WebSocketMessage responseMsg = new WebSocketMessage
+                {
+                    Type = MessageTypes.AssistantDelta,
+                    Payload = responsePayload
+                };
+
+                string json = JsonSerializer.Serialize(responseMsg);
+                byte[] bytes = Encoding.UTF8.GetBytes(json);
+
+                await webSocket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
+                await Task.Delay(150);
+            }
+            WebSocketMessage completeMsg = new WebSocketMessage
+            {
+                Type = MessageTypes.AssistantComplete,
+                Payload = new { sessionId = sessionId }
+            };
+
+            string completeJson = JsonSerializer.Serialize(completeMsg);
+            byte[] completeBytes = Encoding.UTF8.GetBytes(completeJson);
+            await webSocket.SendAsync(new ArraySegment<byte>(completeBytes), WebSocketMessageType.Text, true, CancellationToken.None);
+        }
+    }
+}
