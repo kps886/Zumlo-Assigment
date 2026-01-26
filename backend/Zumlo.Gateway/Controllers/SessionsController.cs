@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Zumlo.Gateway.Attributes;
 using Zumlo.Gateway.Models;
 using Zumlo.Gateway.Services;
 
@@ -16,6 +17,7 @@ namespace Zumlo.Gateway.Controllers
         }
 
         [HttpGet("{id}/summary")]
+        [MockAuth]
         public async Task<IActionResult> GetSummary(string id)
         {
             SessionState? session = _sessionService.GetSession(id);

@@ -32,7 +32,7 @@ namespace Zumlo.Gateway.Controllers
         public IActionResult GetDailyInsight([FromQuery] DateTime date)
         {
             if (date == default) date = DateTime.Today;
-            var insight = _insightsService.GenerateInsight(date);
+            DailyInsight insight = _insightsService.GenerateInsight(date);
             return Ok(insight);
         }
     }

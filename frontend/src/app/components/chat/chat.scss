@@ -128,25 +128,42 @@ header {
   to { transform: translateY(0); opacity: 1; }
 }
 
-.transcript-log {
-  max-height: 200px;
+.transcript-box {
+  max-height: 300px;
   overflow-y: auto;
   background: #f8f9fa;
-  padding: 10px;
-  border-radius: 6px;
-  font-size: 0.9rem;
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid #e9ecef;
 
-  .log-entry {
-    margin-bottom: 6px;
+  .message-row {
+    margin-bottom: 1rem;
     
-    .time {
-      color: #999;
-      font-size: 0.8rem;
-      margin-right: 8px;
+    .meta {
+      font-size: 0.75rem;
+      color: #6c757d;
+      margin-bottom: 2px;
+      display: flex;
+      gap: 8px;
     }
-    
-    .is-assistant {
-      color: #007bff;
+
+    .bubble {
+      display: inline-block;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: #e9ecef;
+      color: #212529;
+    }
+
+    &.assistant {
+      text-align: right;
+      
+      .meta { justify-content: flex-end; }
+      
+      .bubble {
+        background: #0d6efd;
+        color: white;
+      }
     }
   }
 }

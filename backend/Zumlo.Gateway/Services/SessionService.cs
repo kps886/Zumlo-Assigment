@@ -34,7 +34,7 @@ namespace Zumlo.Gateway.Services
 
         public AudioAppendResult AppendAudio(string sessionId, byte[] data, int chunkIndex)
         {
-            if (!_sessions.TryGetValue(sessionId, out var session))
+            if (!_sessions.TryGetValue(sessionId, out SessionState? session))
             {
                 return AudioAppendResult.SessionNotFound;
             }
@@ -58,7 +58,7 @@ namespace Zumlo.Gateway.Services
 
         public void UpdateStatus(string sessionId, SessionStatus newStatus)
         {
-            if (_sessions.TryGetValue(sessionId, out var session))
+            if (_sessions.TryGetValue(sessionId, out SessionState? session))
             {
                 session.Status = newStatus;
             }
@@ -110,11 +110,11 @@ namespace Zumlo.Gateway.Services
 
         public async Task PersistSessionAsync(string sessionId)
         {
-            if (_sessions.TryGetValue(sessionId, out var session))
+            if (_sessions.TryGetValue(sessionId, out SessionState? session))
             {
                 if (session.Summary != null)
                 {
-                    var filter = Builders<SessionSummary>.Filter.Eq(s => s.SessionId, sessionId);
+                    FilterDefinition<SessionSummary> filter = Builders<SessionSummary>.Filter.Eq(s => s.SessionId, sessionId);
                     
                     await _summaryCollection.ReplaceOneAsync(
                         filter, 
@@ -127,18 +127,18 @@ namespace Zumlo.Gateway.Services
 
         public async Task<SessionSummary?> LoadSummaryAsync(string sessionId)
         {
-            if (_sessions.TryGetValue(sessionId, out var session) && session.Summary != null)
+            if (_sessions.TryGetValue(sessionId, out SessionState? session) && session.Summary != null)
             {
                 return session.Summary;
             }
 
-            var filter = Builders<SessionSummary>.Filter.Eq(s => s.SessionId, sessionId);
+            FilterDefinition<SessionSummary> filter = Builders<SessionSummary>.Filter.Eq(s => s.SessionId, sessionId);
             return await _summaryCollection.Find(filter).FirstOrDefaultAsync();
         }
 
         public void AddTranscriptSegment(string sessionId, string role, string text)
         {
-            if (_sessions.TryGetValue(sessionId, out var session))
+            if (_sessions.TryGetValue(sessionId, out SessionState? session))
             {
                 session.TranscriptSegments.Add(new TranscriptSegment 
                 { 

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 export interface SessionSummary {
@@ -44,8 +44,17 @@ export class ApiService {
 
   constructor(private http: HttpClient) { }
 
+  private getHeaders() : HttpHeaders {
+    return new HttpHeaders({
+      'Authorization': 'Bearer mock-token'
+    });
+  }
+
   getSummary(sessionId: string): Observable<SessionSummary> {
-    return this.http.get<SessionSummary>(`${this.apiUrl}/sessions/${sessionId}/summary`);
+    return this.http.get<SessionSummary>(
+      `${this.apiUrl}/sessions/${sessionId}/summary`, 
+      { headers: this.getHeaders() }
+      );
   }
 
   postDeviceSignal(signal: DeviceSignal): Observable<any> {

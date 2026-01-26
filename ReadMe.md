@@ -69,3 +69,27 @@ All messages, regardless of direction, adhere to the following wrapper structure
     Invalid JSON: Server closes connection immediately with CloseStatus 1003 (Invalid Data).
 
     Out of Order: If audio.chunk is received before session.start, Server sends an error message with code PROTOCOL_VIOLATION and ignores the chunk.
+
+## 🚀 Scaling Strategy (~1,000 Concurrent Sessions)
+
+To move this Proof of Concept (PoC) to a production environment handling 1,000+ concurrent voice sessions, the following architectural changes are required:
+
+### 1. Externalize State (Redis)
+* **Current:** `ConcurrentDictionary` (In-Memory).
+* **Problem:** If the server restarts, all active sessions drop. We cannot scale horizontally because Server B doesn't know about sessions on Server A.
+* **Solution:** Store Session Metadata and temporary Audio Buffers in **Redis**. This allows any server instance to process any request (Stateless Logic).
+
+### 2. Distributed Storage (S3/Blob)
+* **Current:** MongoDB.
+* **Problem:** Database connections may saturate with high-throughput binary audio writes.
+* **Solution:** Stream raw audio chunks directly to **Hot Blob Storage** (AWS S3 / Azure Blob) and only store the *reference URL* in the database.
+
+### 3. Load Balancing & Sticky Sessions
+* **Requirement:** WebSockets require a persistent connection.
+* **Strategy:** Use a Layer 7 Load Balancer (NGINX / AWS ALB) with **Sticky Sessions** enabled. This ensures that once a client connects to `Server-Instance-1`, all subsequent audio chunks stay on that instance to avoid state synchronization latency.
+
+### 4. Asynchronous Processing
+* **Strategy:** Decouple the "Conversation Logic" from the "Socket Handling."
+    1.  Gateway receives audio -> Pushes to **RabbitMQ/Kafka**.
+    2.  Worker Service pulls audio -> Runs ML Model -> Pushes text back.
+    3.  Gateway sends text to Client.

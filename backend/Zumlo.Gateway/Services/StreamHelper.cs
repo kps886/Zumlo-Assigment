@@ -10,13 +10,13 @@ namespace Zumlo.Gateway.Services
     {
         public async Task SendError(WebSocket ws, string code, string msg)
         {
-            var errorMsg = new WebSocketMessage 
+            WebSocketMessage errorMsg = new WebSocketMessage 
             { 
                 Type = MessageTypes.Error, 
                 Payload = new ErrorPayload { Code = code, Message = msg } 
             };
-            var json = JsonSerializer.Serialize(errorMsg);
-            var bytes = Encoding.UTF8.GetBytes(json);
+            string json = JsonSerializer.Serialize(errorMsg);
+            byte[] bytes = Encoding.UTF8.GetBytes(json);
             await ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
         }
     }

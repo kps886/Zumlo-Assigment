@@ -21,7 +21,7 @@ namespace Zumlo.Gateway.Controllers
             _sessionService = sessionService;
         }
 
-        [Route("/ws")]
+        [HttpGet("/ws")]
         public async Task Get()
         {
             if (HttpContext.WebSockets.IsWebSocketRequest)

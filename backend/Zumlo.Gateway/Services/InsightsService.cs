@@ -10,22 +10,22 @@ namespace Zumlo.Gateway.Services
 
         public void AddDeviceSignal(DeviceSignal signal)
         {
-            var key = GetKey(signal.Timestamp);
+            string key = GetKey(signal.Timestamp);
             if (!_deviceData.ContainsKey(key)) _deviceData[key] = new List<DeviceSignal>();
             _deviceData[key].Add(signal);
         }
 
         public void AddMoodSignal(MoodSignal signal)
         {
-            var key = GetKey(signal.Timestamp);
+            string key = GetKey(signal.Timestamp);
             if (!_moodData.ContainsKey(key)) _moodData[key] = new List<MoodSignal>();
             _moodData[key].Add(signal);
         }
 
         public DailyInsight GenerateInsight(DateTime date)
         {
-            var key = GetKey(date);
-            var result = new DailyInsight 
+            string key = GetKey(date);
+            DailyInsight result = new DailyInsight 
             { 
                 Date = date,
                 DeviceSignals = _deviceData.ContainsKey(key) ? _deviceData[key] : new(),

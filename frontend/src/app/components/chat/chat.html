@@ -37,13 +37,17 @@
       </div>
 
       <div class="section">
-        <h3>Conversation History</h3>
-        <div class="transcript-log">
-          @for( seg of summary.segments; track seg) {
-            <div class="log-entry">
-              <span class="time">{{ seg.timestamp | date:'shortTime' }}</span>
-              <strong [class.is-assistant]="seg.role === 'Assistant'">{{ seg.role }}:</strong>
-              <span>{{ seg.text }}</span>
+        <h3>Transcript</h3>
+        <div class="transcript-box">
+          @for (seg of summary.segments; track seg) {
+            <div class="message-row" [class.assistant]="seg.role === 'Assistant'"> 
+              <div class="meta">
+                <span class="role">{{ seg.role }}</span>
+                <span class="time">{{ seg.timestamp | date:'shortTime' }}</span>
+              </div>
+              <div class="bubble">
+                {{ seg.text }}
+              </div>
             </div>
           }
         </div>
