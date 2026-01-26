@@ -1,0 +1,48 @@
+<div class="dashboard-container">
+  <h1>Wellness Dashboard</h1>
+
+  <div class="control-panel">
+    <h3>Add Signals</h3>
+    <div class="button-group">
+      <button (click)="addSleep(4)">😴 Add Bad Sleep (4h)</button>
+      <button (click)="addSleep(8)">🛌 Add Good Sleep (8h)</button>
+      <button (click)="addMood('Negative')" class="mood-neg">😔 Bad Mood</button>
+      <button (click)="addMood('Positive')" class="mood-pos">😊 Good Mood</button>
+    </div>
+  </div>
+
+  <hr>
+
+    @if (insight) {
+      <div class="insight-display">
+        <div class="main-card">
+          <h2>Today's Insight</h2>
+          <p class="summary">{{ insight.summary }}</p>
+          <div class="action-box">
+            <strong>Recommended Action:</strong>
+            <p>{{ insight.recommendedAction }}</p>
+          </div>
+        </div>
+        <div class="timeline">
+          <h3>Incoming Signals</h3>
+          @for (s of insight.deviceSignals; track s) {
+            <div class="signal-item">
+              <span class="icon">⌚</span>
+              <span>{{ s.type }}: {{ s.value }} {{ s.unit }}</span>
+            </div>
+          }
+          @for (m of insight.moodSignals; track m) {
+            <div class="signal-item">
+              <span class="icon">📝</span>
+              <span>Mood: {{ m.mood }}</span>
+            </div>
+          }
+          @if (insight.deviceSignals.length === 0 && insight.moodSignals.length === 0) {
+            <div>
+              <em>No data yet. Use buttons above.</em>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>

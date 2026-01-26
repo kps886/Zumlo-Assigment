@@ -59,7 +59,8 @@ export class ChatComponent implements OnInit, OnDestroy {
       this.mediaRecorder = new MediaRecorder(stream);
       this.chunkIndex = 0;
       this.isRecording = true;
-      this.status = 'Listening...';
+      this.status = 'Recording...';
+      this.cdr.detectChanges();
       
       this.messages.push({ role: 'user', text: '🎤 (Audio Message)' });
       this.mediaRecorder.start(250);

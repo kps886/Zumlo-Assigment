@@ -1,9 +1,9 @@
+using MongoDB.Driver;
 using Serilog;
 using Zumlo.Gateway.Services;
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 Log.Logger = new LoggerConfiguration()
-    .WriteTo.Console() // Keep console if you still want to see it there too
     .WriteTo.File("logs/log-.txt", rollingInterval: RollingInterval.Day) 
     .CreateLogger();
 builder.Host.UseSerilog();
@@ -18,23 +18,24 @@ builder.Services.AddCors(options =>
                   .AllowAnyMethod();
         });
 });
+MongoClient mongoClient = new MongoClient("mongodb://localhost:27017");
+IMongoDatabase mongoDatabase = mongoClient.GetDatabase("ZumloDB");
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 builder.Services.AddOpenApi();
+builder.Services.AddSingleton(mongoDatabase);
 builder.Services.AddSingleton<SessionService>();
+builder.Services.AddSingleton<InsightsService>();
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
     app.MapOpenApi();
 }
 
-var webSocketOptions = new WebSocketOptions
+WebSocketOptions webSocketOptions = new WebSocketOptions
 {
     KeepAliveInterval = TimeSpan.FromMinutes(2)
 };

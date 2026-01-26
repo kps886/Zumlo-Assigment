@@ -6,6 +6,8 @@
   flex-direction: column;
   background: #f5f7fb;
   font-family: 'Segoe UI', sans-serif;
+  border: 1px solid #ddd;
+  border-radius: 8px;
 }
 
 header {
@@ -15,6 +17,7 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  border-radius: 8px 8px 0px 0px;
 
   h1 { margin: 0; font-size: 1.2rem; }
 }

@@ -1,20 +1,21 @@
-# Zumlo Technical Assessment - Prince
+# Zumlo Technical Assessment
 
 ## Overview
-Submission for the Senior .NET & Angular Engineer technical exercise.
-This repository contains the Real-Time Conversation Gateway (Exercise A) and the Wellness Insights Engine (Exercise B).
+This repository contains the solution for the Zumlo Senior .NET & Angular Engineer technical exercise. It implements a real-time voice conversation gateway (Exercise A) and a wellness insights engine (Exercise B).
 
-## Architecture
-(To be added: High-level diagram of WebSocket flow)
+**Author:** Prince
+**Stack:** .NET 8 (Backend), Angular 21 (Frontend)
 
-## Setup Instructions
+## 🚀 Quick Start
+
 ### Prerequisites
-- .NET 8 SDK (or whichever version you are using)
-- Node.js & Angular CLI
+* .NET 8 SDK
+* Node.js (v18+) & Angular CLI
 
-### Running the Backend
-1. `cd backend`
-2. `dotnet run --project Zumlo.Gateway`
+### 1. Start the Backend
+```bash
+cd backend/Zumlo.Gateway
+dotnet run
 
 ### Running the Frontend
 1. `cd frontend`

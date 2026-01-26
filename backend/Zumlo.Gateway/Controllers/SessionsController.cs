@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Zumlo.Gateway.Models;
 using Zumlo.Gateway.Services;
 
 namespace Zumlo.Gateway.Controllers
@@ -15,16 +16,20 @@ namespace Zumlo.Gateway.Controllers
         }
 
         [HttpGet("{id}/summary")]
-        public IActionResult GetSummary(string id)
+        public async Task<IActionResult> GetSummary(string id)
         {
-            var session = _sessionService.GetSession(id);
+            SessionState? session = _sessionService.GetSession(id);
             
             if (session == null)
                 return NotFound(new { error = "Session not found" });
 
             if (session.Summary == null)
             {
-                var summary = _sessionService.GenerateSummary(id);
+                SessionSummary? summary = await _sessionService.LoadSummaryAsync(id);
+                if (summary == null)
+                {
+                    return NotFound(new { error = "Session summary not found" });
+                }
                 return Ok(summary);
             }
 

@@ -1,31 +1,21 @@
 using System.Collections.Concurrent;
 using System.Text;
+using System.Text.Json;
+using MongoDB.Driver;
+using Zumlo.Gateway.Enums;
+using Zumlo.Gateway.Models;
 
 namespace Zumlo.Gateway.Services
 {
-    public class SessionState
-    {
-        public string Id { get; set; } = string.Empty;
-        public DateTime StartTime { get; set; } = DateTime.UtcNow;
-
-        public List<byte> AudioBuffer { get; set; } = new List<byte>();
-        public StringBuilder Transcript { get; set; } = new StringBuilder();
-        public SessionSummary? Summary { get; set; }
-        public const int MaxBufferSize = 1024 * 1024 * 5; // 5 MB
-    }
-
-    public class SessionSummary
-    {
-        public string SessionId { get; set; } = string.Empty;
-        public string FullTranscript { get; set; } = string.Empty;
-        public List<string> Themes { get; set; } = new();
-        public List<string> MicroActions { get; set; } = new();
-        public DateTime GeneratedAt { get; set; }
-    }
-
     public class SessionService
     {
+        private readonly IMongoCollection<SessionSummary> _summaryCollection;
         private readonly ConcurrentDictionary<string, SessionState> _sessions = new();
+
+        public SessionService(IMongoDatabase database)
+        {
+            _summaryCollection = database.GetCollection<SessionSummary>("sessions");
+        }
 
         public SessionState CreateSession(string sessionId)
         {
@@ -56,6 +46,14 @@ namespace Zumlo.Gateway.Services
                 return true;
             }
             return false;
+        }
+
+        public void UpdateStatus(string sessionId, SessionStatus newStatus)
+        {
+            if (_sessions.TryGetValue(sessionId, out var session))
+            {
+                session.Status = newStatus;
+            }
         }
 
         public void AppendTranscript(string sessionId, string text)
@@ -92,6 +90,34 @@ namespace Zumlo.Gateway.Services
             };
             session.Summary = summary;
             return summary;
+        }
+
+        public async Task PersistSessionAsync(string sessionId)
+        {
+            if (_sessions.TryGetValue(sessionId, out var session))
+            {
+                if (session.Summary != null)
+                {
+                    var filter = Builders<SessionSummary>.Filter.Eq(s => s.SessionId, sessionId);
+                    
+                    await _summaryCollection.ReplaceOneAsync(
+                        filter, 
+                        session.Summary, 
+                        new ReplaceOptions { IsUpsert = true }
+                    );
+                }
+            }
+        }
+
+        public async Task<SessionSummary?> LoadSummaryAsync(string sessionId)
+        {
+            if (_sessions.TryGetValue(sessionId, out var session) && session.Summary != null)
+            {
+                return session.Summary;
+            }
+
+            var filter = Builders<SessionSummary>.Filter.Eq(s => s.SessionId, sessionId);
+            return await _summaryCollection.Find(filter).FirstOrDefaultAsync();
         }
     }
 }

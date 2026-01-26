@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Zumlo.Gateway.Enums;
 using Zumlo.Gateway.Models;
 using Zumlo.Gateway.Services;
 
@@ -65,6 +66,7 @@ namespace Zumlo.Gateway.Controllers
                         {
                             case MessageTypes.SessionStart:
                                 _logger.LogInformation($"[{sessionId}] Session Start received");
+                                _sessionService.UpdateStatus(sessionId, SessionStatus.Recording);
                                 break;
 
                             case MessageTypes.AudioChunk:
@@ -80,6 +82,7 @@ namespace Zumlo.Gateway.Controllers
                                         }
                                         if (!string.IsNullOrEmpty(dataStr))
                                         {
+                                            _sessionService.UpdateStatus(sessionId, SessionStatus.Recording);
                                             byte[] audioBytes = Convert.FromBase64String(dataStr);
                                             bool success = _sessionService.AppendAudio(sessionId, audioBytes);
 
@@ -106,6 +109,7 @@ namespace Zumlo.Gateway.Controllers
 
                             case MessageTypes.AudioEnd:
                                 _logger.LogInformation($"[{sessionId}] Audio Stream Ended. Processing...");
+                                _sessionService.UpdateStatus(sessionId, SessionStatus.Processing);
                                 SessionState? session = _sessionService.GetSession(sessionId);
                                 int totalBytes = session?.AudioBuffer.Count ?? 0;
                                 _logger.LogInformation($"[{sessionId}] Total audio received: {totalBytes} bytes");
@@ -133,6 +137,7 @@ namespace Zumlo.Gateway.Controllers
         private async Task SimulateAssistantResponse(WebSocket webSocket, string sessionId)
         {
             string fullResponse = "I received your audio and have processed it successfully.";
+            _sessionService.UpdateStatus(sessionId, SessionStatus.Responding);
             _sessionService.AppendTranscript(sessionId, "Assistant: " + fullResponse + "\n");
             string[] words = fullResponse.Split(' ');
 
@@ -149,7 +154,7 @@ namespace Zumlo.Gateway.Controllers
                 byte[] bytes = Encoding.UTF8.GetBytes(json);
 
                 await webSocket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
-                await Task.Delay(150);
+                await Task.Delay(350);
             }
             WebSocketMessage completeMsg = new WebSocketMessage
             {
@@ -159,6 +164,9 @@ namespace Zumlo.Gateway.Controllers
 
             string completeJson = JsonSerializer.Serialize(completeMsg);
             byte[] completeBytes = Encoding.UTF8.GetBytes(completeJson);
+            _sessionService.UpdateStatus(sessionId, SessionStatus.Completed);
+            _sessionService.GenerateSummary(sessionId);
+            await _sessionService.PersistSessionAsync(sessionId);
             await webSocket.SendAsync(new ArraySegment<byte>(completeBytes), WebSocketMessageType.Text, true, CancellationToken.None);
         }
     }

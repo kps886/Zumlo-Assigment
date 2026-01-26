@@ -9,6 +9,27 @@ export interface SessionSummary {
   microActions: string[];
 }
 
+export interface DeviceSignal {
+  type: string;
+  value: number;
+  unit: string;
+  timestamp?: string;
+}
+
+export interface MoodSignal {
+  mood: string;
+  note: string;
+  timestamp?: string;
+}
+
+export interface DailyInsight {
+  date: string;
+  summary: string;
+  recommendedAction: string;
+  deviceSignals: DeviceSignal[];
+  moodSignals: MoodSignal[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -19,5 +40,18 @@ export class ApiService {
 
   getSummary(sessionId: string): Observable<SessionSummary> {
     return this.http.get<SessionSummary>(`${this.apiUrl}/sessions/${sessionId}/summary`);
+  }
+
+  postDeviceSignal(signal: DeviceSignal): Observable<any> {
+    return this.http.post(`${this.apiUrl}/signals/device`, signal);
+  }
+
+  postMoodSignal(signal: MoodSignal): Observable<any> {
+    return this.http.post(`${this.apiUrl}/signals/mood`, signal);
+  }
+
+  getDailyInsight(date?: string): Observable<DailyInsight> {
+    const query = date ? `?date=${date}` : '';
+    return this.http.get<DailyInsight>(`${this.apiUrl}/insights/daily${query}`);
   }
 }
