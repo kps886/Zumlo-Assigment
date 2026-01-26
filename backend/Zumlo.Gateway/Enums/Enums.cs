@@ -20,4 +20,13 @@ namespace Zumlo.Gateway.Enums
         public const string AssistantComplete = "assistant.complete";
         public const string Error = "error";
     }
+
+    public enum AudioAppendResult
+    {
+        Success,
+        SessionNotFound,
+        ChunkTooLarge,
+        BufferFull,
+        SequenceError
+    }
 }

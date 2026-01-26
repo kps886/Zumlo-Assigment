@@ -86,25 +86,36 @@ namespace Zumlo.Gateway.Controllers
                                     }
                                     if (message.Payload is JsonElement element)
                                     {
-                                        string? dataStr = null;
-                                        if (element.TryGetProperty("data", out var dataProp) ||
-                                            element.TryGetProperty("Data", out dataProp))
+                                        AudioChunkPayload chunkPayload = element.Deserialize<AudioChunkPayload>()!;
+                                        if (!string.IsNullOrEmpty(chunkPayload.Data) && chunkPayload != null)
                                         {
-                                            dataStr = dataProp.GetString();
-                                        }
-                                        if (!string.IsNullOrEmpty(dataStr))
-                                        {
+                                            _logger.LogInformation($"[{sessionId}] Received Chunk Index: {chunkPayload.ChunkIndex}, Size: {chunkPayload.Data.Length} chars");
                                             _sessionService.UpdateStatus(sessionId, SessionStatus.Recording);
-                                            byte[] audioBytes = Convert.FromBase64String(dataStr);
-                                            bool success = _sessionService.AppendAudio(sessionId, audioBytes);
+                                            byte[] audioBytes = Convert.FromBase64String(chunkPayload.Data);
+                                            AudioAppendResult appendResult = _sessionService.AppendAudio(sessionId, audioBytes, chunkPayload.ChunkIndex);
 
-                                            if (success)
+                                            switch (appendResult)
                                             {
-                                                _logger.LogInformation($"[{sessionId}] Processed Chunk ({audioBytes.Length} bytes)");
-                                            }
-                                            else
-                                            {
-                                                _logger.LogWarning($"[{sessionId}] Audio buffer full!");
+                                                case AudioAppendResult.Success:
+                                                    _logger.LogInformation($"[{sessionId}] Processed Chunk #{chunkPayload.ChunkIndex} ({audioBytes.Length} bytes)");
+                                                    break;
+                                                
+                                                case AudioAppendResult.SequenceError:
+                                                    await _streamHelper.SendError(webSocket, "SEQUENCE_ERROR", $"Expected chunk index {_sessionService.GetSession(sessionId)?.NextExpectedChunkIndex}, but got {chunkPayload.ChunkIndex}");
+                                                    break;
+                                                
+                                                case AudioAppendResult.ChunkTooLarge:
+                                                    await _streamHelper.SendError(webSocket, "PAYLOAD_TOO_LARGE", "Audio chunk exceeds maximum allowed size.");
+                                                    break;
+
+                                                case AudioAppendResult.BufferFull:
+                                                    _logger.LogWarning($"[{sessionId}] Buffer full. Dropping frame.");
+                                                    await _streamHelper.SendError(webSocket, "BUFFER_FULL", "Session audio limit reached.");
+                                                    break;
+
+                                                case AudioAppendResult.SessionNotFound:
+                                                    await _streamHelper.SendError(webSocket, "SESSION_CLOSED", "Session not found.");
+                                                    break;
                                             }
                                         }
                                         else
@@ -147,9 +158,10 @@ namespace Zumlo.Gateway.Controllers
 
         private async Task SimulateAssistantResponse(WebSocket webSocket, string sessionId)
         {
+            _sessionService.AddTranscriptSegment(sessionId, "User", "(Audio Content Processed)");
             string fullResponse = "I received your audio and have processed it successfully.";
+            _sessionService.AddTranscriptSegment(sessionId, "Assistant", fullResponse);
             _sessionService.UpdateStatus(sessionId, SessionStatus.Responding);
-            _sessionService.AppendTranscript(sessionId, "Assistant: " + fullResponse + "\n");
             string[] words = fullResponse.Split(' ');
 
             foreach (string word in words)

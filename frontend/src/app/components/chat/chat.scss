@@ -127,3 +127,26 @@ header {
   from { transform: translateY(20px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+
+.transcript-log {
+  max-height: 200px;
+  overflow-y: auto;
+  background: #f8f9fa;
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+
+  .log-entry {
+    margin-bottom: 6px;
+    
+    .time {
+      color: #999;
+      font-size: 0.8rem;
+      margin-right: 8px;
+    }
+    
+    .is-assistant {
+      color: #007bff;
+    }
+  }
+}

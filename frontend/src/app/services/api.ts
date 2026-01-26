@@ -4,9 +4,15 @@ import { Observable } from 'rxjs';
 
 export interface SessionSummary {
   sessionId: string;
-  fullTranscript: string;
+  segments: TranscriptSegment[];
   themes: string[];
   microActions: string[];
+}
+
+export interface TranscriptSegment {
+  role: string;
+  text: string;
+  timestamp: string;
 }
 
 export interface DeviceSignal {

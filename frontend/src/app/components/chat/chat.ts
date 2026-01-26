@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { WebSocketService, WebSocketMessage } from '../../services/web-socket';
 import { ApiService, SessionSummary } from '../../services/api';
+import { DatePipe } from '@angular/common';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -11,7 +12,7 @@ interface ChatMessage {
 
 @Component({
   selector: 'app-chat',
-  imports: [],
+  imports: [DatePipe],
   templateUrl: './chat.html',
   styleUrl: './chat.scss',
 })

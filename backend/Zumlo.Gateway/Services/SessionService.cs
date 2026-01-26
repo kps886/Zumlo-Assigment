@@ -9,6 +9,8 @@ namespace Zumlo.Gateway.Services
 {
     public class SessionService
     {
+        private const int MaxChunkSizeBytes = 1024 * 512; // 512KB per chunk limit
+        private const int MaxTotalBufferSize = 1024 * 1024 * 10; // 10MB per session limit
         private readonly IMongoCollection<SessionSummary> _summaryCollection;
         private readonly ConcurrentDictionary<string, SessionState> _sessions = new();
 
@@ -30,22 +32,28 @@ namespace Zumlo.Gateway.Services
             return session;
         }
 
-        public bool AppendAudio(string sessionId, byte[] data)
+        public AudioAppendResult AppendAudio(string sessionId, byte[] data, int chunkIndex)
         {
-            if (_sessions.TryGetValue(sessionId, out SessionState? session))
+            if (!_sessions.TryGetValue(sessionId, out var session))
             {
-                if (session.AudioBuffer.Count + data.Length > SessionState.MaxBufferSize)
-                {
-                    return false;
-                }
-
-                lock (session.AudioBuffer)
-                {
-                    session.AudioBuffer.AddRange(data);
-                }
-                return true;
+                return AudioAppendResult.SessionNotFound;
             }
-            return false;
+            if (data.Length > MaxChunkSizeBytes)
+            {
+                return AudioAppendResult.ChunkTooLarge;
+            }
+            if (session.AudioBuffer.Count + data.Length > MaxTotalBufferSize)
+            {
+                return AudioAppendResult.BufferFull;
+            }
+            if (chunkIndex != session.NextExpectedChunkIndex)
+            {
+                return AudioAppendResult.SequenceError;
+            }
+            session.AudioBuffer.AddRange(data);
+            session.NextExpectedChunkIndex++;
+
+            return AudioAppendResult.Success;
         }
 
         public void UpdateStatus(string sessionId, SessionStatus newStatus)
@@ -64,32 +72,40 @@ namespace Zumlo.Gateway.Services
             }
         }
 
-        public SessionSummary? GenerateSummary(string sessionId)
+        public void GenerateSummary(string sessionId)
         {
-            if (!_sessions.TryGetValue(sessionId, out SessionState? session))
+            if (!_sessions.TryGetValue(sessionId, out SessionState? session)) return;
+
+            List<string> themes = new List<string>();
+            List<string> actions = new List<string>();
+            bool isDeepSession = session.TranscriptSegments.Count > 3;
+
+            if (isDeepSession)
             {
-                return null;
+                themes.Add("Deep Reflection");
+                themes.Add("Emotional Processing");
+                themes.Add("Future Planning");
+                
+                actions.Add("Journal for 5 minutes about your realization.");
+                actions.Add("Schedule a follow-up focused session.");
+            }
+            else
+            {
+                themes.Add("Daily Routine");
+                themes.Add("Status Check");
+                themes.Add("Mindfulness");
+                
+                actions.Add("Take a 2-minute box breathing pause.");
             }
 
-            SessionSummary summary = new SessionSummary
+            session.Summary = new SessionSummary
             {
                 SessionId = sessionId,
-                FullTranscript = session.Transcript.ToString(),
+                Segments = new List<TranscriptSegment>(session.TranscriptSegments), 
                 GeneratedAt = DateTime.UtcNow,
-                Themes = new List<string>
-                {
-                    "Work-Life Balance",
-                    "Daily Routine",
-                    "Stress Management"
-                },
-                        MicroActions = new List<string>
-                {
-                    "Take a 5-minute breathing break.",
-                    "Write down 3 things you are grateful for."
-                }
+                Themes = themes,
+                MicroActions = actions
             };
-            session.Summary = summary;
-            return summary;
         }
 
         public async Task PersistSessionAsync(string sessionId)
@@ -118,6 +134,19 @@ namespace Zumlo.Gateway.Services
 
             var filter = Builders<SessionSummary>.Filter.Eq(s => s.SessionId, sessionId);
             return await _summaryCollection.Find(filter).FirstOrDefaultAsync();
+        }
+
+        public void AddTranscriptSegment(string sessionId, string role, string text)
+        {
+            if (_sessions.TryGetValue(sessionId, out var session))
+            {
+                session.TranscriptSegments.Add(new TranscriptSegment 
+                { 
+                    Role = role, 
+                    Text = text, 
+                    Timestamp = DateTime.UtcNow 
+                });
+            }
         }
     }
 }
