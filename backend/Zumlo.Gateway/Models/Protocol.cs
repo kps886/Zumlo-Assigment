@@ -37,15 +37,12 @@ namespace Zumlo.Gateway.Models
         public bool IsFinal { get; set; }
     }
 
-    public static class MessageTypes
+    public class ErrorPayload
     {
-        public const string SessionStart = "session.start";
-        public const string AudioChunk = "audio.chunk";
-        public const string AudioEnd = "audio.end";
-        public const string SessionEnd = "session.end";
-        public const string TranscriptPartial = "transcript.partial";
-        public const string AssistantDelta = "assistant.delta";
-        public const string AssistantComplete = "assistant.complete";
-        public const string Error = "error";
+        [JsonPropertyName("code")]
+        public string Code { get; set; } = string.Empty;
+
+        [JsonPropertyName("message")]
+        public string Message { get; set; } = string.Empty;
     }
 }

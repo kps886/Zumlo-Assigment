@@ -13,6 +13,7 @@ namespace Zumlo.Gateway.Controllers
     {
         private readonly ILogger<StreamController> _logger;
         private readonly SessionService _sessionService;
+        private readonly StreamHelper _streamHelper = new StreamHelper();
 
         public StreamController(ILogger<StreamController> logger, SessionService sessionService)
         {
@@ -62,16 +63,27 @@ namespace Zumlo.Gateway.Controllers
                     {
                         WebSocketMessage? message = JsonSerializer.Deserialize<WebSocketMessage>(jsonString);
                         if (message == null) continue;
+                        SessionState? session = _sessionService.GetSession(sessionId);
                         switch (message.Type)
                         {
                             case MessageTypes.SessionStart:
-                                _logger.LogInformation($"[{sessionId}] Session Start received");
+                                if (session != null && session.Status != SessionStatus.Created) 
+                                {
+                                    await _streamHelper.SendError(webSocket, "PROTOCOL_VIOLATION", "Session already active.");
+                                    continue;
+                                }
                                 _sessionService.UpdateStatus(sessionId, SessionStatus.Recording);
+                                _logger.LogInformation($"[{sessionId}] Session Start received");
                                 break;
 
                             case MessageTypes.AudioChunk:
                                 try
                                 {
+                                    if (session == null || session.Status != SessionStatus.Recording)
+                                    {
+                                        await _streamHelper.SendError(webSocket, "PROTOCOL_VIOLATION", "Session not in Recording state. Send session.start first.");
+                                        continue;
+                                    }
                                     if (message.Payload is JsonElement element)
                                     {
                                         string? dataStr = null;
@@ -110,7 +122,6 @@ namespace Zumlo.Gateway.Controllers
                             case MessageTypes.AudioEnd:
                                 _logger.LogInformation($"[{sessionId}] Audio Stream Ended. Processing...");
                                 _sessionService.UpdateStatus(sessionId, SessionStatus.Processing);
-                                SessionState? session = _sessionService.GetSession(sessionId);
                                 int totalBytes = session?.AudioBuffer.Count ?? 0;
                                 _logger.LogInformation($"[{sessionId}] Total audio received: {totalBytes} bytes");
                                 await SimulateAssistantResponse(webSocket, sessionId);

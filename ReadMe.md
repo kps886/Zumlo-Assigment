@@ -21,3 +21,51 @@ dotnet run
 1. `cd frontend`
 2. `npm install`
 3. `npm start`
+
+
+# Zumlo WebSocket Protocol
+
+## 1. Overview
+The Zumlo Gateway uses a strict JSON-based protocol over WebSockets.
+All messages, regardless of direction, adhere to the following wrapper structure:
+
+```json
+{
+  "type": "string",   // The message type identifier
+  "payload": { ... }  // The data object (varies by type)
+}
+
+2. Message Reference
+    Client -> Server
+    Type,Description,Payload Structure
+    session.start,Initiates the session. Must be the first message sent.,"{ ""userId"": ""uuid"", ""config"": { ... } }"
+    audio.chunk,Contains a slice of binary audio data.,"{ ""chunkIndex"": 0, ""data"": ""Base64String..."" }"
+    audio.end,Signals that the microphone has stopped recording.,{} (Empty object)
+    session.end,Explicitly closes the logical session (optional).,{}
+
+    Server-> Client
+
+    Type,Description,Payload Structure
+    assistant.delta,A piece of the streaming text response.,"{ ""text"": ""Hello "", ""chunkId"": 1 }"
+    assistant.complete,Signals the response is finished.,"{ ""sessionId"": ""uuid"" }"
+    error,Sent when an exception occurs.,"{ ""code"": ""INVALID_STATE"", ""message"": ""..."" }"
+
+3. Ordering & Sequencing
+    The protocol implements a strict state machine:
+
+    Handshake: Connection established.
+
+    Initialization: Client MUST send session.start before sending audio.
+
+    Streaming: Client sends audio.chunk messages sequentially. chunkIndex should increment.
+
+    Completion: Client sends audio.end to trigger processing.
+
+    Response: Server responds with a stream of assistant.delta messages.
+
+    Termination: Server sends assistant.complete.
+
+4. Error Handling
+    Invalid JSON: Server closes connection immediately with CloseStatus 1003 (Invalid Data).
+
+    Out of Order: If audio.chunk is received before session.start, Server sends an error message with code PROTOCOL_VIOLATION and ignores the chunk.
