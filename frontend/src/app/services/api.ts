@@ -34,6 +34,7 @@ export interface DailyInsight {
   recommendedAction: string;
   deviceSignals: DeviceSignal[];
   moodSignals: MoodSignal[];
+  chatSignals: SessionSummary[];
 }
 
 @Injectable({
@@ -55,6 +56,10 @@ export class ApiService {
       `${this.apiUrl}/sessions/${sessionId}/summary`, 
       { headers: this.getHeaders() }
       );
+  }
+
+  postChatSignal(summary: SessionSummary): Observable<any> {
+    return this.http.post(`${this.apiUrl}/signals/chat-summary`, summary);
   }
 
   postDeviceSignal(signal: DeviceSignal): Observable<any> {

@@ -9,6 +9,46 @@
   border: 1px solid #ddd;
   border-radius: 8px;
 }
+.status-badge {
+  font-size: 0.8rem;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  transition: all 0.4s ease-in-out; 
+
+  &.idle {
+    background: #e9ecef;
+    color: #495057;
+    border: 1px solid #ced4da;
+  }
+
+  &.listening {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+    box-shadow: 0 0 8px rgba(220, 53, 69, 0.4);
+  }
+
+  &.processing {
+    background: #fff3cd;
+    color: #856404;
+    border: 1px solid #ffeeba;
+  }
+
+  &.responding {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+  }
+
+  &.ended {
+    background: #d1ecf1;
+    color: #0c5460;
+    border: 1px solid #bee5eb;
+  }
+}
 
 header {
   padding: 1rem;
@@ -20,6 +60,23 @@ header {
   border-radius: 8px 8px 0px 0px;
 
   h1 { margin: 0; font-size: 1.2rem; }
+  .header-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .end-btn {
+    padding: 6px 12px;
+    background: #6c757d;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    
+    &:hover { background: #5a6268; }
+  }
 }
 
 .status-badge {

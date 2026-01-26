@@ -15,32 +15,43 @@
 
     @if (insight) {
       <div class="insight-display">
-        <div class="main-card">
-          <h2>Today's Insight</h2>
-          <p class="summary">{{ insight.summary }}</p>
-          <div class="action-box">
-            <strong>Recommended Action:</strong>
-            <p>{{ insight.recommendedAction }}</p>
+        @if(insight.summary)
+        {
+          <div class="main-card">
+            <h2>Today's Insight</h2>
+            <p class="summary">{{ insight.summary }}</p>
+            <div class="action-box">
+              <strong>Recommended Action:</strong>
+              <p>{{ insight.recommendedAction }}</p>
+            </div>
           </div>
-        </div>
+        }
         <div class="timeline">
           <h3>Incoming Signals</h3>
-          @for (s of insight.deviceSignals; track s) {
-            <div class="signal-item">
-              <span class="icon">⌚</span>
-              <span>{{ s.type }}: {{ s.value }} {{ s.unit }}</span>
+          @if (!insight.summary && insight.deviceSignals.length === 0 && insight.moodSignals.length === 0) {
+            <div class="empty-state">
+              <p><em>No data yet. Use the buttons above to add signals or complete a voice session.</em></p>
             </div>
           }
-          @for (m of insight.moodSignals; track m) {
-            <div class="signal-item">
-              <span class="icon">📝</span>
-              <span>Mood: {{ m.mood }}</span>
-            </div>
-          }
-          @if (insight.deviceSignals.length === 0 && insight.moodSignals.length === 0) {
-            <div>
-              <em>No data yet. Use buttons above.</em>
-            </div>
+          @else{
+            @for (s of insight.deviceSignals; track s) {
+              <div class="signal-item">
+                <span class="icon">⌚</span>
+                <span>{{ s.type }}: {{ s.value }} {{ s.unit }}</span>
+              </div>
+            }
+            @for (m of insight.moodSignals; track m) {
+              <div class="signal-item">
+                <span class="icon">📝</span>
+                <span>Mood: {{ m.mood }}</span>
+              </div>
+            }
+            @for (c of insight.chatSignals; track c) {
+              <div class="signal-item">
+                <span class="icon">💬</span>
+                <span>Voice Session ({{ c.themes.join(', ') }})</span>
+              </div>
+            }
           }
         </div>
       </div>

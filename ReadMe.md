@@ -16,6 +16,7 @@ This repository contains the solution for the Zumlo Senior .NET & Angular Engine
 ```bash
 cd backend/Zumlo.Gateway
 dotnet run
+```
 
 ### Running the Frontend
 1. `cd frontend`
@@ -34,6 +35,7 @@ All messages, regardless of direction, adhere to the following wrapper structure
   "type": "string",   // The message type identifier
   "payload": { ... }  // The data object (varies by type)
 }
+```
 
 2. Message Reference
     Client -> Server
@@ -69,6 +71,48 @@ All messages, regardless of direction, adhere to the following wrapper structure
     Invalid JSON: Server closes connection immediately with CloseStatus 1003 (Invalid Data).
 
     Out of Order: If audio.chunk is received before session.start, Server sends an error message with code PROTOCOL_VIOLATION and ignores the chunk.
+
+## Architecture Overview
+The solution is built as a modular Monolith to prioritize development speed and code cohesion while maintaining clear boundaries for future extraction.
+
+* **Backend (.NET 8):**
+    * **API Layer:** ASP.NET Core Web API with Native WebSockets middleware.
+    * **Service Layer:** Encapsulates business logic (`SessionService`, `InsightsService`) and handles state transitions.
+    * **Persistence:** MongoDB is used for storing session summaries and transcripts.
+    * **State Management:** Active sessions are held in-memory (`ConcurrentDictionary`) for low-latency access during the voice stream.
+
+* **Frontend (Angular 17+):**
+    * **Standalone Components:** Uses modern Angular features (signals, standalone architecture).
+    * **Reactive State:** RxJS `Subjects` manage the WebSocket stream and connection state.
+    * **Native Audio:** Uses the browser `MediaRecorder` API to capture and chunk audio without external dependencies.
+
+## Session State Machine
+The backend enforces a strict state machine to prevent race conditions (e.g., receiving audio before a session starts).
+
+* **Created:** Session initialized, config stored.
+* **Recording:** Actively accepting `audio.chunk` payloads.
+* **Processing:** Audio stream closed; system is compiling transcript/response (simulated).
+* **Responding:** Server is streaming `assistant.delta` tokens back to the client.
+* **Completed:** Interaction finished, summary generated and persisted.
+
+## Audio Chunking & Encoding Decisions
+To balance complexity vs. performance for this exercise, the following implementation choices were made:
+
+* **Encoding (Base64 vs. Binary):**
+    * **Decision:** Audio chunks are sent as **Base64 strings** wrapped in JSON.
+    * **Why:** This simplifies the WebSocket protocol (everything is text/JSON) and makes debugging easier in browser developer tools.
+    * **Tradeoff:** Base64 introduces a ~33% overhead in payload size compared to raw binary frames.
+* **Chunking Strategy:**
+    * **Size:** The frontend emits chunks every **250ms**.
+    * **Limits:** The backend enforces a **512KB** limit per chunk and a **10MB** total buffer per session to prevent memory exhaustion attacks.
+
+## Key Tradeoffs
+* **In-Memory State vs. Distributed Cache:**
+    * *Choice:* I used a `ConcurrentDictionary` to store active sessions.
+    * *Tradeoff:* This is extremely fast and simple to implement but makes the service **stateful**. If the server restarts, active calls are dropped.
+* **Simulated Transcription:**
+    * *Choice:* Mocked the STT (Speech-to-Text) and LLM latency layers.
+    * *Tradeoff:* Allowed me to focus on the *architecture* of the WebSocket gateway (handling async streams) rather than debugging third-party API keys or rate limits.
 
 ## 🚀 Scaling Strategy (~1,000 Concurrent Sessions)
 

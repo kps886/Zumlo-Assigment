@@ -1,7 +1,12 @@
 <div class="chat-container">
   <header>
     <h1>Zumlo Assistant</h1>
-    <span class="status-badge" [class.active]="status !== 'Idle'">{{ status }}</span>
+    <div class="header-controls">
+      <span class="status-badge" [ngClass]="getStatusClass()">{{ status }}</span>
+      @if (status !== 'Session Ended') {
+        <button class="end-btn" (click)="endSession()">End Session</button>
+      }
+    </div>
   </header>
 
   <div class="messages-list">

@@ -11,6 +11,7 @@ namespace Zumlo.Gateway.Controllers
     [ApiController]
     public class StreamController : ControllerBase
     {
+        private readonly string[] _mockTranscriptWords = { "Hello", "I", "am", "testing", "the", "live", "transcription", "feature", "with", "Zumlo", "assistant." };
         private readonly ILogger<StreamController> _logger;
         private readonly SessionService _sessionService;
         private readonly StreamHelper _streamHelper = new StreamHelper();
@@ -98,6 +99,21 @@ namespace Zumlo.Gateway.Controllers
                                             {
                                                 case AudioAppendResult.Success:
                                                     _logger.LogInformation($"[{sessionId}] Processed Chunk #{chunkPayload.ChunkIndex} ({audioBytes.Length} bytes)");
+                                                    if (chunkPayload.ChunkIndex % 5 == 0)
+                                                    {
+                                                        int wordIndex = (chunkPayload.ChunkIndex / 5) % _mockTranscriptWords.Length;
+                                                        string partialText = _mockTranscriptWords[wordIndex] + " ";
+
+                                                        WebSocketMessage transcriptMsg = new WebSocketMessage
+                                                        {
+                                                            Type = MessageTypes.TranscriptPartial,
+                                                            Payload = new { text = partialText }
+                                                        };
+                                                        
+                                                        string transcriptJson = JsonSerializer.Serialize(transcriptMsg);
+                                                        byte[] transcriptBytes = Encoding.UTF8.GetBytes(transcriptJson);
+                                                        await webSocket.SendAsync(new ArraySegment<byte>(transcriptBytes), WebSocketMessageType.Text, true, CancellationToken.None);
+                                                    }
                                                     break;
                                                 
                                                 case AudioAppendResult.SequenceError:
@@ -136,6 +152,21 @@ namespace Zumlo.Gateway.Controllers
                                 int totalBytes = session?.AudioBuffer.Count ?? 0;
                                 _logger.LogInformation($"[{sessionId}] Total audio received: {totalBytes} bytes");
                                 await SimulateAssistantResponse(webSocket, sessionId);
+                                break;
+
+                            case MessageTypes.SessionEnd:
+                                _sessionService.UpdateStatus(sessionId, SessionStatus.Completed);
+                                _sessionService.GenerateSummary(sessionId);
+                                await _sessionService.PersistSessionAsync(sessionId);
+                                
+                                WebSocketMessage sessionEndMsg = new WebSocketMessage
+                                {
+                                    Type = MessageTypes.SessionEnd,
+                                    Payload = new { sessionId = sessionId }
+                                };
+                                string sessionEndJson = JsonSerializer.Serialize(sessionEndMsg);
+                                byte[] sessionEndBytes = Encoding.UTF8.GetBytes(sessionEndJson);
+                                await webSocket.SendAsync(new ArraySegment<byte>(sessionEndBytes), WebSocketMessageType.Text, true, CancellationToken.None);
                                 break;
 
                             default:
@@ -187,9 +218,6 @@ namespace Zumlo.Gateway.Controllers
 
             string completeJson = JsonSerializer.Serialize(completeMsg);
             byte[] completeBytes = Encoding.UTF8.GetBytes(completeJson);
-            _sessionService.UpdateStatus(sessionId, SessionStatus.Completed);
-            _sessionService.GenerateSummary(sessionId);
-            await _sessionService.PersistSessionAsync(sessionId);
             await webSocket.SendAsync(new ArraySegment<byte>(completeBytes), WebSocketMessageType.Text, true, CancellationToken.None);
         }
     }

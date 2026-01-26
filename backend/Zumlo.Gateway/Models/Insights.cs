@@ -24,5 +24,7 @@ namespace Zumlo.Gateway.Models
         public string RecommendedAction { get; set; } = string.Empty;
         public List<DeviceSignal> DeviceSignals { get; set; } = new();
         public List<MoodSignal> MoodSignals { get; set; } = new();
+        public int ChatSessionCount { get; set; }
+        public List<SessionSummary> ChatSignals { get; set; } = new();
     }
 }

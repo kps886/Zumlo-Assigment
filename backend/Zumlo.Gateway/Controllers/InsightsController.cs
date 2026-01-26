@@ -35,5 +35,12 @@ namespace Zumlo.Gateway.Controllers
             DailyInsight insight = _insightsService.GenerateInsight(date);
             return Ok(insight);
         }
+
+        [HttpPost("/signals/chat-summary")]
+        public IActionResult PostChatSummary([FromBody] SessionSummary summary)
+        {
+            _insightsService.AddChatSummary(summary);
+            return Ok(new { message = "Chat summary received" });
+        }
     }
 }
